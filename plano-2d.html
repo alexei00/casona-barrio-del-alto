@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Plano 2D v2 — Casona Barrio del Alto, Puebla (Av. 18 Ote 1447)</title>
+<style>
+  :root {
+    --bg: #f6f1e9;
+    --card: #fffdf9;
+    --ink: #2c241d;
+    --muted: #6e6257;
+    --terracotta: #b55436;
+    --talavera: #1f4e79;
+    --ochre: #c88a2e;
+    --sage: #4a6b53;
+    --stone: #d8cfc2;
+    --wall: #3a3028;
+    --border: #e5dccf;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Georgia, serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.45;
+    padding: 16px;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end;
+    gap: 12px; padding-bottom: 14px; border-bottom: 2px solid var(--border); margin-bottom: 16px;
+  }
+  h1 { font-family: Georgia, serif; font-size: clamp(1.3rem, 2.5vw, 1.85rem); color: var(--ink); }
+  .subtitle { font-size: 0.9rem; color: var(--muted); margin-top: 3px; }
+  .badges { display: flex; flex-wrap: wrap; gap: 8px; }
+  .badge {
+    background: var(--card); border: 1px solid var(--border); border-radius: 999px;
+    padding: 5px 12px; font-size: 0.8rem; font-weight: 600; color: var(--ink);
+  }
+  .badge.accent { background: #eef4fa; border-color: #c5d9ec; color: var(--talavera); }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .toggle-group {
+    display: inline-flex; background: #e9e0d3; padding: 4px; border-radius: 12px; gap: 4px;
+  }
+  .toggle-btn {
+    border: none; background: transparent; padding: 9px 16px; border-radius: 9px;
+    font-weight: 600; font-size: 0.88rem; color: var(--muted); cursor: pointer; transition: all .2s;
+  }
+  .toggle-btn.active {
+    background: var(--card); color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.08);
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.78rem; color: var(--muted); }
+  .leg-item { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+
+  .main-grid {
+    display: grid; grid-template-columns: 1fr 335px; gap: 16px; align-items: start;
+  }
+  @media (max-width: 900px) {
+    .main-grid { grid-template-columns: 1fr; }
+  }
+  .plan-card, .info-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    box-shadow: 0 4px 18px rgba(44,36,29,.05); overflow: hidden;
+  }
+  .plan-card { padding: 14px; }
+  svg#floorplan { width: 100%; height: auto; display: block; border-radius: 8px; background: #faf6ef; }
+  .room { cursor: pointer; transition: opacity .15s, filter .15s; }
+  .room:hover { filter: brightness(0.95); }
+  .room.selected rect, .room.selected polygon { stroke: var(--terracotta); stroke-width: 3.2; }
+  .room-label { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-weight: 700; fill: #2c241d; pointer-events: none; text-anchor: middle; }
+  .room-sub { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-weight: 500; fill: #5e5348; pointer-events: none; text-anchor: middle; }
+  .street-txt { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; font-weight: 700; fill: #6e6257; letter-spacing: 1.4px; font-size: 11px; text-anchor: middle; }
+
+  .info-card { padding: 18px; }
+  .info-tag {
+    display: inline-block; font-size: 0.72rem; font-weight: 700; text-transform: uppercase;
+    letter-spacing: .06em; padding: 3px 9px; border-radius: 6px; margin-bottom: 8px;
+  }
+  .info-card h2 { font-family: Georgia, serif; font-size: 1.2rem; margin-bottom: 4px; }
+  .info-area { font-size: 0.86rem; font-weight: 700; color: var(--terracotta); margin-bottom: 10px; }
+  .info-desc { font-size: 0.88rem; color: #3f362e; margin-bottom: 12px; }
+  .info-list { list-style: none; border-top: 1px solid var(--border); padding-top: 10px; margin-top: 10px; }
+  .info-list li { font-size: 0.83rem; color: var(--muted); padding: 4px 0; display: flex; gap: 6px; }
+  .info-list li strong { color: var(--ink); }
+
+  .summary-strip {
+    margin-top: 14px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px;
+  }
+  .stat-box {
+    background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 11px 14px;
+  }
+  .stat-box .k { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+  .stat-box .v { font-size: 1.05rem; font-weight: 700; color: var(--ink); margin-top: 2px; }
+  .note-box {
+    margin-top: 14px; background: #fdf6ec; border: 1px solid #ebd7b7; border-radius: 10px;
+    padding: 12px 14px; font-size: 0.82rem; color: #5b4322;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Casona Barrio del Alto — Plano 2D Conceptual (v2 Corregido)</h1>
+      <div class="subtitle">Av. 18 Oriente 1447 (Esquina), Centro Histórico de Puebla · Colonial Poblano Restaurado</div>
+    </div>
+    <div class="badges">
+      <span class="badge">Terreno: 508 m² (~25 × 20.3 m)</span>
+      <span class="badge">Construcción: 358 m² (1 nivel)</span>
+      <span class="badge accent">Patio Central: ~150 m²</span>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="toggle-group" role="tablist">
+      <button class="toggle-btn active" id="btn-propuesta" onclick="setMode('propuesta')">Propuesta: Casa Familiar</button>
+      <button class="toggle-btn" id="btn-actual" onclick="setMode('actual')">Estado Actual (Corregido)</button>
+    </div>
+    <div class="legend" id="legend"></div>
+  </div>
+
+  <div class="main-grid">
+    <div class="plan-card">
+      <svg id="floorplan" viewBox="0 0 860 720" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <aside class="info-card" id="inspector">
+      <span class="info-tag" style="background:#f3e5dc;color:#9a4124;">v2 · Distribución Corregida</span>
+      <h2>Ajustes Aplicados</h2>
+      <div class="info-area">508 m² Terreno · 358 m² Cubiertos</div>
+      <p class="info-desc">Haz clic en cualquier cuarto o en el patio para inspeccionar detalles.</p>
+      <ul class="info-list">
+        <li><strong>Recámara Principal (NE):</strong> Movida a la esquina noreste, lo más alejada de ambas calles.</li>
+        <li><strong>Arco de Cantera (SW):</strong> Entre Local Esquina y Cuarto 1, ahora formando la gran Estancia Principal.</li>
+        <li><strong>Cortina Metálica (Av. 18 Ote):</strong> A la derecha del zaguán, reaprovechada como Cochera de 2 autos sin romper fachada.</li>
+        <li><strong>Añadidos de vecindad (NW y Norte):</strong> Baño en esquina NW y cubículo alto + fregaderos en pared Norte marcados para liberar y limpiar el patio.</li>
+      </ul>
+    </aside>
+  </div>
+
+  <div class="summary-strip" id="stats"></div>
+
+  <div class="note-box">
+    <strong>Sobre el cubículo alto + fregaderos en la pared Norte:</strong> Por su losa de concreto armado en voladizo, proporción estrecha y tubería expuesta junto a lavaderos comunes, corresponde a un <strong>añadido de época de vecindad (s. XX)</strong>, no a la fábrica colonial original. Ante el INAH suele ser factible solicitar su retiro como "elemento discordante" junto con el baño añadido de la esquina NW para recuperar la limpieza original del patio.
+  </div>
+</div>
+
+<script>
+const MODES = {
+  propuesta: {
+    legend: [
+      { c: '#f5e4d7', label: 'Área Social (Arco)' },
+      { c: '#dce9f2', label: 'Cocina / Comedor' },
+      { c: '#e5ecd8', label: 'Recámaras (4 · Interior)' },
+      { c: '#e9e2f0', label: 'Servicios / Baño Visitas' },
+      { c: '#e8e2d8', label: 'Cochera / Zaguán' },
+      { c: '#cfe2c4', label: 'Patio Central Limpio' }
+    ],
+    stats: [
+      { k: 'Recámara Principal', v: 'Esquina NE (lejos de calles)' },
+      { k: 'Recámaras Totales', v: '4 (todas en crujías interiores)' },
+      { k: 'Cochera (2 autos)', v: 'Sobre vano cortina (Av. 18 Ote)' },
+      { k: 'Estancia con Arco', v: 'Esquina SW (~46 m²)' }
+    ],
+    rooms: [
+      // NORTE (INTERIOR SIN CALLE — ZONA PRIVADA & COCINA AL NW)
+      { id:'cocina', x:90, y:55, w:175, h:130, fill:'#dce9f2', title:'Cocina Poblana', sub:'~30 m² (Isla Talavera)', tag:'Gastronomía', tagBg:'#dce9f2', tagC:'#1f4e79',
+        desc:'Ubicada en la esquina NW aprovechando la proximidad a las bajadas hidráulicas/drenaje existentes (del baño añadido NW y los fregaderos de pared Norte). Isla en Talavera poblana, campana colonial y salida directa a la terraza del patio.',
+        bullets:['Aprovecha zona húmeda existente (ahorra obra de drenaje)','Conectada en L con el Comedor sobre calle lateral','Alacena amplia y ventilación hacia el patio'] },
+      { id:'rec2', x:265, y:55, w:180, h:130, fill:'#e5ecd8', title:'Recámara 2', sub:'~28 m² + Baño', tag:'Zona Privada (Interior)', tagBg:'#e5ecd8', tagC:'#36522e',
+        desc:'Recámara familiar en crujía norte, completamente aislada de Av. 18 Oriente. Con baño completo y clóset de carpintería en madera.',
+        bullets:['Sin colindancia a calle: silencio total','Vista al patio central y la fuente','Altura libre permite viguería restaurada'] },
+      { id:'master', x:445, y:55, w:285, h:130, fill:'#e5ecd8', title:'Recámara Principal (Master)', sub:'~54 m² · Esquina NE (Vestidor + Baño)', tag:'Máxima Privacidad', tagBg:'#dcebd3', tagC:'#244a1d',
+        desc:'La ubicación más tranquila y protegida de todo el terreno (esquina noreste, lo más lejos posible de Av. 18 Oriente y de la calle lateral). Cuenta con recámara amplia, vestidor en madera y gran baño con doble lavabo de cantera y talavera.',
+        bullets:['Cero ruido vehicular: protegida por todo el patio y colindancias','Vista privada hacia la fuente octagonal y el campanario en diagonal','Ventilación natural y vegetación colindante detrás'] },
+
+      // PONIENTE (CALLE LATERAL — 3 VENTANAS CON HERRERÍA)
+      { id:'comedor', x:90, y:185, w:135, h:165, fill:'#dce9f2', title:'Comedor Principal', sub:'~26 m² (10-12 pers.)', tag:'Área Social', tagBg:'#dce9f2', tagC:'#1f4e79',
+        desc:'Comedor amplio junto a la cocina con las ventanas coloniales de herrería hacia la calle lateral y puertas de madera abriendo hacia el corredor/pérgola del patio.',
+        bullets:['Conexión inmediata a Cocina y a Estancia','Candelabro de herrería negra y muros a la cal','Luz natural cruzada (calle + patio)'] },
+      { id:'estudio', x:90, y:350, w:135, h:145, fill:'#f5e4d7', title:'Estudio / Biblioteca', sub:'~22 m² (o Sala TV)', tag:'Área Social', tagBg:'#f5e4d7', tagC:'#9a4124',
+        desc:'Espacio de transición entre el comedor y la estancia principal con arco. Ideal para despacho, biblioteca con libreros de madera o sala familiar de TV.',
+        bullets:['Aprovecha ventanas existentes con herrería','Buffer acústico perfecto entre la calle lateral y el patio'] },
+
+      // ORIENTE (COLINDANCIA INTERIOR — SIN CALLE)
+      { id:'rec3', x:605, y:185, w:125, h:155, fill:'#e5ecd8', title:'Recámara 3', sub:'~26 m² + Baño', tag:'Zona Privada (Interior)', tagBg:'#e5ecd8', tagC:'#36522e',
+        desc:'Tercera recámara familiar en la crujía oriente interior, lejos de ambas calles y conectada por el corredor techado del patio.',
+        bullets:['100% interior y silenciosa','Baño propio con acentos de talavera y barro'] },
+      { id:'rec4', x:605, y:340, w:125, h:155, fill:'#e5ecd8', title:'Rec. 4 / Visitas', sub:'~26 m² + Baño', tag:'Flexible (Interior)', tagBg:'#e5ecd8', tagC:'#36522e',
+        desc:'Cuarto independiente para visitas o adultos mayores en un solo nivel, sin colindar con la calle y con acceso directo al patio.',
+        bullets:['Accesible sin escaleras','Fácil de usar también como sala familiar privada'] },
+
+      // SUR (AV. 18 ORIENTE — FACHADA PRINCIPAL)
+      { id:'estancia', x:90, y:495, w:265, h:135, fill:'#f5e4d7', title:'Estancia / Sala Principal', sub:'~46 m² · Arco de Cantera (Esquina SW)', tag:'Protagonista Interior', tagBg:'#f5e4d7', tagC:'#9a4124',
+        desc:'Une el antiguo Local Esquina y Cuarto 1 a través del espectacular ARCO DE CANTERA original (en su ubicación real). Techo nuevo de vigas de madera y ladrillo, piso de barro artesanal con cenefa de talavera y candelabro de herrería.',
+        bullets:['Respeta la posición exacta del arco de medio punto con clave','Dos ambientes fluidos: sala principal + sala de conversación/bar','Entrada inmediata desde el Zaguán y vista al patio'] },
+      { id:'zaguan', x:355, y:495, w:95, h:135, fill:'#e8e2d8', title:'Zaguán', sub:'~16 m² (Portón + Arco)', tag:'Acceso Principal', tagBg:'#e8e2d8', tagC:'#4b4238',
+        desc:'El acceso peatonal histórico de Av. 18 Oriente (portón blanco actual). Se restaura en madera oscura entablerada, piso de piedra laja, faroles de herrería y el arco original abriendo hacia el patio y la fuente.',
+        bullets:['Eje de bienvenida clásico de casona poblana','Separa la Estancia (izq.) de la Cochera (der.)'] },
+      { id:'cochera', x:450, y:495, w:155, h:135, fill:'#e8e2d8', title:'Cochera (2 Autos)', sub:'~32 m² · Vano Cortina Real', tag:'Acceso Vehicular', tagBg:'#e8e2d8', tagC:'#4b4238',
+        desc:'Aprovecha el cuarto con CORTINA METÁLICA que ya abre directamente a Av. 18 Oriente (a la derecha del zaguán). Solo sustituyes la cortina oxidada por un portón colonial de madera aprobado por INAH, sin alterar vanos históricos.',
+        bullets:['Cero obra invasiva en fachada histórica','Acceso techado directo al patio y a servicios','Espacio para 2 autos + bicis'] },
+      { id:'servicios', x:605, y:495, w:125, h:135, fill:'#e9e2f0', title:'Lavado, Bodega y 1/2 Baño', sub:'~24 m² (Esquina SE)', tag:'Servicios', tagBg:'#e9e2f0', tagC:'#523d69',
+        desc:'Esquina sureste (donde está la ventanita alta en fachada): concentra cuarto de lavado, bodega, cuarto de máquinas (cisterna/calentador) y 1/2 baño de visitas con acceso discreto desde el corredor del patio.',
+        bullets:['Pegado a la cochera para bajar compras/insumos','Aísla las recámaras oriente del ruido de Av. 18 Ote'] },
+
+      // PATIO CENTRAL LIMPIO
+      { id:'patio', x:225, y:185, w:380, h:310, fill:'#cfe2c4', title:'PATIO CENTRAL RESTAURADO', sub:'~150 m² · Sin añadidos NW ni Norte', tag:'Corazón de la Casa', tagBg:'#dcebd3', tagC:'#2d5225',
+        desc:'Al retirar el baño añadido de la esquina NW y el cubículo alto con fregaderos de la pared Norte, el patio recupera su geometría colonial pura: fuente octagonal en cantera/talavera al centro, corredor sombreado, pérgola comedor frente a cocina y vista directa al campanario.',
+        bullets:['Patio 100% libre de parches de vecindad','Pérgola exterior junto a cocina/comedor en esquina NW','Bugambilias, cítricos en barro y faroles de herrería'] }
+    ]
+  },
+  actual: {
+    legend: [
+      { c: '#ebe4d9', label: 'Cuartos existentes' },
+      { c: '#f2d9d0', label: 'Añadidos vecindad (NW / Norte)' },
+      { c: '#dfe6eb', label: 'Zaguán / Cortina metálica' },
+      { c: '#d8dec8', label: 'Patio con pileta y vigas' }
+    ],
+    stats: [
+      { k: 'Arco de Cantera', v: 'Entre Local Esquina y Cuarto 1' },
+      { k: 'Cortina Metálica', v: 'Sobre Av. 18 Ote (der. del zaguán)' },
+      { k: 'Baño Añadido', v: 'Esquina NW del patio' },
+      { k: 'Cubículo + Lavaderos', v: 'Pared Norte (añadido s. XX)' }
+    ],
+    rooms: [
+      // NORTE
+      { id:'c6', x:90, y:55, w:160, h:130, fill:'#ebe4d9', title:'Cuarto 6 (NW)', sub:'~24 m²', tag:'Estado Actual', tagBg:'#ebe4d9', tagC:'#554b42', desc:'Cuarto esquina noroeste detrás del baño añadido del patio.', bullets:['Muros de mampostería rescatables'] },
+      { id:'c7', x:250, y:55, w:160, h:130, fill:'#ebe4d9', title:'Cuarto 7', sub:'~24 m²', tag:'Estado Actual', tagBg:'#ebe4d9', tagC:'#554b42', desc:'Cuarto norte detrás del cubículo alto y fregaderos.', bullets:['Requiere cubierta e instalaciones nuevas'] },
+      { id:'c8', x:410, y:55, w:160, h:130, fill:'#ebe4d9', title:'Cuarto 8', sub:'~24 m²', tag:'Estado Actual', tagBg:'#ebe4d9', tagC:'#554b42', desc:'Cuarto norte con puerta al patio.', bullets:['Humedad en desplantes'] },
+      { id:'c9', x:570, y:55, w:160, h:130, fill:'#ebe4d9', title:'Cuarto 9 (NE)', sub:'~28 m²', tag:'Estado Actual', tagBg:'#ebe4d9', tagC:'#554b42', desc:'Cuarto esquina noreste, el más alejado de ambas calles.', bullets:['Ideal para futura Recámara Principal'] },
+
+      // PONIENTE
+      { id:'c5', x:90, y:185, w:135, h:155, fill:'#ebe4d9', title:'Cuarto 5', sub:'~24 m² (Ventanas)', tag:'Calle Lateral', tagBg:'#ebe4d9', tagC:'#554b42', desc:'Cuarto sobre calle lateral con ventanas de herrería.', bullets:['Techo provisional de lámina en tramo'] },
+      { id:'c4', x:90, y:340, w:135, h:155, fill:'#ebe4d9', title:'Cuarto 4', sub:'~22 m² (Ventanas)', tag:'Calle Lateral', tagBg:'#ebe4d9', tagC:'#554b42', desc:'Cuarto sobre calle lateral con ventanas de herrería.', bullets:['Muros altos'] },
+
+      // ORIENTE
+      { id:'c10', x:605, y:185, w:125, h:105, fill:'#ebe4d9', title:'Cuarto 10', sub:'~22 m²', tag:'Estado Actual', tagBg:'#ebe4d9', tagC:'#554b42', desc:'Cuarto crujía oriente.', bullets:['Acceso por patio'] },
+      { id:'c11', x:605, y:290, w:125, h:105, fill:'#ebe4d9', title:'Cuarto 11', sub:'~22 m²', tag:'Estado Actual', tagBg:'#ebe4d9', tagC:'#554b42', desc:'Cuarto intermedio oriente.', bullets:['Puerta numerada al patio'] },
+      { id:'c12', x:605, y:395, w:125, h:100, fill:'#ebe4d9', title:'Cuarto 12', sub:'~20 m²', tag:'Estado Actual', tagBg:'#ebe4d9', tagC:'#554b42', desc:'Cuarto oriente sur.', bullets:['Limpieza profunda y nivelación'] },
+
+      // SUR (AV. 18 ORIENTE)
+      { id:'local_c1', x:90, y:495, w:265, h:135, fill:'#f5e4d7', title:'Local Esquina + Cuarto 1', sub:'~46 m² · ARCO DE CANTERA', tag:'Arco Real (SW)', tagBg:'#f5e4d7', tagC:'#9a4124',
+        desc:'Local en esquina azul (puerta con cortina rosa/nicho) comunicado con Cuarto 1 mediante el arco de medio punto con clave de cantera (fotos #01-04). Tiene tramo con techo de lámina y tramo con vigas deterioradas.',
+        bullets:['Posición real confirmada del arco de cantera','Joyita arquitectónica para convertir en Estancia Principal'] },
+      { id:'zag_act', x:355, y:495, w:95, h:135, fill:'#dfe6eb', title:'Zaguán', sub:'~16 m² (Portón Blanco)', tag:'Acceso Original', tagBg:'#dfe6eb', tagC:'#2a4d69',
+        desc:'Portón blanco principal sobre Av. 18 Oriente que abre por el zaguán y arco hacia el patio central.',
+        bullets:['Elemento patrimonial clave'] },
+      { id:'cortina', x:450, y:495, w:155, h:135, fill:'#dfe6eb', title:'Cuarto 3 (Cortina Metal)', sub:'~32 m² · Acceso Av. 18 Ote', tag:'Acceso Vehicular Real', tagBg:'#dfe6eb', tagC:'#2a4d69',
+        desc:'Cuarto con cortina metálica oxidada que abre directamente a Av. 18 Oriente (justo a la derecha del zaguán), con techo alto de lámina.',
+        bullets:['Ubicación real de la cortina metálica','Perfecto para cochera de 2 autos sin abrir vanos nuevos'] },
+      { id:'c_se', x:605, y:495, w:125, h:135, fill:'#ebe4d9', title:'Cuarto Esquina SE', sub:'~24 m² (Ventanita)', tag:'Estado Actual', tagBg:'#ebe4d9', tagC:'#554b42',
+        desc:'Cuarto en extremo derecho de Av. 18 Oriente (ventanita alta en fachada azul).',
+        bullets:['Ideal para lavado, bodega y 1/2 baño'] },
+
+      // PATIO + AÑADIDOS EN POSICIÓN REAL
+      { id:'patio_act', x:225, y:185, w:380, h:310, fill:'#d8dec8', title:'PATIO CENTRAL ACTUAL', sub:'~150 m² · Pileta + Vigas', tag:'Estado Actual', tagBg:'#d8dec8', tagC:'#4a5238',
+        desc:'Patio central con pileta octagonal de concreto, maleza y vigas caídas.',
+        bullets:['Vista directa al campanario en esquina SW'] },
+      { id:'bano_nw', x:225, y:185, w:95, h:105, fill:'#f2d9d0', title:'Baño Añadido', sub:'Esquina NW', tag:'Añadido a Liberar', tagBg:'#f2d9d0', tagC:'#8f341b',
+        desc:'Volumen añadido en la esquina noroeste del patio (con ventana de arco y vigas viejas recargadas).',
+        bullets:['No es original colonial; retirarlo devuelve simetría al patio'] },
+      { id:'cubiculo_n', x:365, y:185, w:115, h:58, fill:'#f2d9d0', title:'Cubículo + Fregaderos', sub:'Pared Norte (s. XX)', tag:'Añadido Vecindad', tagBg:'#f2d9d0', tagC:'#8f341b',
+        desc:'Cubículo alto de concreto/ladrillo con baño interior y lavaderos adosados en la pared norte. Es un añadido de vecindad del siglo XX (losa de concreto volada y tubería expuesta), no fábrica colonial original.',
+        bullets:['Candidato a retiro ante INAH como elemento discordante','Sus bajadas hidráulicas sirven de referencia para la cocina NW'] }
+    ]
+  }
+};
+
+let currentMode = 'propuesta';
+let selectedId = null;
+
+function setMode(mode) {
+  currentMode = mode;
+  selectedId = null;
+  document.getElementById('btn-propuesta').classList.toggle('active', mode === 'propuesta');
+  document.getElementById('btn-actual').classList.toggle('active', mode === 'actual');
+  render();
+}
+
+function render() {
+  const data = MODES[currentMode];
+  document.getElementById('legend').innerHTML = data.legend.map(l =>
+    `<span class="leg-item"><span class="dot" style="background:${l.c};border:1px solid #bbb;"></span>${l.label}</span>`
+  ).join('');
+  document.getElementById('stats').innerHTML = data.stats.map(s =>
+    `<div class="stat-box"><div class="k">${s.k}</div><div class="v">${s.v}</div></div>`
+  ).join('');
+
+  const svg = document.getElementById('floorplan');
+  let html = `
+    <defs>
+      <pattern id="cobble" width="16" height="16" patternUnits="userSpaceOnUse">
+        <rect width="16" height="16" fill="#ebe5dc"/>
+        <path d="M0 8h16M8 0v8M4 8v8M12 8v8" stroke="#dcd4c8" stroke-width="1"/>
+      </pattern>
+      <pattern id="pergola" width="14" height="14" patternUnits="userSpaceOnUse">
+        <line x1="0" y1="0" x2="0" y2="14" stroke="#8a5a36" stroke-width="2" stroke-opacity="0.35"/>
+      </pattern>
+    </defs>
+
+    <!-- Streets -->
+    <rect x="0" y="0" width="80" height="720" fill="#e6dfd5"/>
+    <rect x="0" y="640" width="860" height="80" fill="url(#cobble)"/>
+    <text x="40" y="350" class="street-txt" transform="rotate(-90 40 350)">CALLE LATERAL (3 VENTANAS CON HERRERÍA)</text>
+    <text x="415" y="685" class="street-txt">AV. 18 ORIENTE (ADOQUÍN) — FACHADA PRINCIPAL</text>
+    <text x="415" y="34" class="street-txt" style="font-size:10px;fill:#8c7f72;">COLINDANCIA NORTE (INTERIOR — SIN CALLE)</text>
+    <text x="795" y="350" class="street-txt" style="font-size:10px;fill:#8c7f72;" transform="rotate(90 795 350)">COLINDANCIA ORIENTE (ÁRBOLES — SIN CALLE)</text>
+
+    <!-- Compass -->
+    <g transform="translate(790, 75)">
+      <circle cx="0" cy="0" r="24" fill="#fffdf9" stroke="#d8cfc2" stroke-width="1.5"/>
+      <polygon points="0,-17 5,3 0,-1 -5,3" fill="#b55436"/>
+      <polygon points="0,17 5,-3 0,1 -5,-3" fill="#c9bfb2"/>
+      <text x="0" y="-27" text-anchor="middle" font-size="10" font-weight="700" fill="#6e6257">N</text>
+    </g>
+
+    <!-- Bell Tower Marker SW -->
+    <g transform="translate(42, 676)">
+      <circle cx="0" cy="0" r="18" fill="#eef4fa" stroke="#1f4e79" stroke-width="1.5" stroke-dasharray="3,2"/>
+      <text x="0" y="-2" text-anchor="middle" font-size="9" font-weight="700" fill="#1f4e79">⛪</text>
+      <text x="0" y="10" text-anchor="middle" font-size="7.5" font-weight="700" fill="#1f4e79">TORRE</text>
+    </g>
+
+    <!-- Lot Outer Boundary -->
+    <rect x="88" y="53" width="644" height="579" fill="#3a3028" rx="3"/>
+  `;
+
+  data.rooms.forEach(r => {
+    const isSel = selectedId === r.id ? 'selected' : '';
+    const cx = r.x + r.w / 2;
+    const cy = r.y + r.h / 2;
+    html += `
+      <g class="room ${isSel}" onclick="selectRoom('${r.id}')">
+        <rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.h}" fill="${r.fill}" stroke="#3a3028" stroke-width="2.2"/>
+        ${r.id === 'patio' ? `
+          <!-- Corredor perimetral -->
+          <rect x="225" y="185" width="380" height="310" fill="none" stroke="#d9c6ad" stroke-width="28"/>
+          <rect x="239" y="199" width="352" height="282" fill="none" stroke="#8a5a36" stroke-width="1.2" stroke-dasharray="6,4"/>
+          <!-- Pérgola comedor exterior NW junto a cocina -->
+          <rect x="242" y="202" width="115" height="105" fill="url(#pergola)" stroke="#8a5a36" stroke-width="1.2" rx="4"/>
+          <text x="299" y="258" class="room-sub" style="font-size:9.5px;fill:#6e4323;font-weight:700;">Pérgola / Terraza</text>
+          <!-- Vegetación esquinas -->
+          <circle cx="565" cy="222" r="20" fill="#6f9c5f" opacity="0.75"/>
+          <circle cx="578" cy="244" r="14" fill="#c73c76" opacity="0.75"/>
+          <circle cx="262" cy="458" r="18" fill="#6f9c5f" opacity="0.75"/>
+          <circle cx="565" cy="458" r="17" fill="#6f9c5f" opacity="0.75"/>
+          <!-- Fuente Octagonal -->
+          <polygon points="397,318 423,318 441,336 441,362 423,380 397,380 379,362 379,336" fill="#d8cfc2" stroke="#1f4e79" stroke-width="3"/>
+          <polygon points="400,325 420,325 434,339 434,359 420,373 400,373 386,359 386,339" fill="#6ba3c7" opacity="0.8"/>
+          <circle cx="410" cy="349" r="5" fill="#ffffff" opacity="0.85"/>
+          <text x="410" y="400" class="room-sub" style="font-size:10px;fill:#1f4e79;font-weight:700;">Fuente Octagonal (Talavera)</text>
+        ` : ''}
+        ${r.id === 'patio_act' ? `
+          <polygon points="397,318 423,318 441,336 441,362 423,380 397,380 379,362 379,336" fill="#bfb8ac" stroke="#5e574d" stroke-width="2.5"/>
+          <text x="410" y="353" class="room-sub" style="font-size:9.5px;">Pileta</text>
+        ` : ''}
+        ${(r.id === 'estancia' || r.id === 'local_c1') ? `
+          <!-- Arco de medio punto REAL entre Local Esquina y Cuarto 1 -->
+          <line x1="222" y1="495" x2="222" y2="530" stroke="#3a3028" stroke-width="3"/>
+          <line x1="222" y1="595" x2="222" y2="630" stroke="#3a3028" stroke-width="3"/>
+          <line x1="222" y1="530" x2="222" y2="595" stroke="#b55436" stroke-width="2.2" stroke-dasharray="4,3"/>
+          <text x="222" y="622" class="room-sub" style="font-size:9px;fill:#b55436;font-weight:700;">Arco Cantera (Real)</text>
+        ` : ''}
+        <text x="${cx}" y="${r.id.startsWith('patio') ? 295 : cy - 5}" class="room-label" style="font-size:${r.w < 105 ? '10px' : '11.5px'};">${r.title}</text>
+        <text x="${cx}" y="${r.id.startsWith('patio') ? 310 : cy + 12}" class="room-sub" style="font-size:${r.w < 105 ? '8.5px' : '10px'};">${r.sub}</text>
+      </g>
+    `;
+  });
+
+  // Entry arrows on Av. 18 Oriente: Zaguán + Cortina/Cochera
+  html += `
+    <g transform="translate(402, 634)">
+      <polygon points="0,-6 -7,8 7,8" fill="#b55436"/>
+      <text x="0" y="21" text-anchor="middle" font-size="9" font-weight="700" fill="#b55436">ZAGUÁN</text>
+    </g>
+    <g transform="translate(527, 634)">
+      <polygon points="0,-6 -7,8 7,8" fill="#1f4e79"/>
+      <text x="0" y="21" text-anchor="middle" font-size="9" font-weight="700" fill="#1f4e79">${currentMode === 'propuesta' ? 'COCHERA' : 'CORTINA'}</text>
+    </g>
+    <!-- Scale bar -->
+    <g transform="translate(620, 668)">
+      <line x1="0" y1="0" x2="100" y2="0" stroke="#3a3028" stroke-width="2.5"/>
+      <line x1="0" y1="-5" x2="0" y2="5" stroke="#3a3028" stroke-width="2"/>
+      <line x1="50" y1="-4" x2="50" y2="4" stroke="#3a3028" stroke-width="1.5"/>
+      <line x1="100" y1="-5" x2="100" y2="5" stroke="#3a3028" stroke-width="2"/>
+      <text x="0" y="16" font-size="9.5" fill="#6e6257">0 m</text>
+      <text x="44" y="16" font-size="9.5" fill="#6e6257">2 m</text>
+      <text x="90" y="16" font-size="9.5" fill="#6e6257">4 m (aprox.)</text>
+    </g>
+  `;
+
+  svg.innerHTML = html;
+}
+
+function selectRoom(id) {
+  selectedId = id;
+  render();
+  const r = MODES[currentMode].rooms.find(x => x.id === id);
+  if (!r) return;
+  document.getElementById('inspector').innerHTML = `
+    <span class="info-tag" style="background:${r.tagBg};color:${r.tagC};">${r.tag}</span>
+    <h2>${r.title}</h2>
+    <div class="info-area">${r.sub}</div>
+    <p class="info-desc">${r.desc}</p>
+    <ul class="info-list">
+      ${r.bullets.map(b => `<li><span>•</span><span>${b}</span></li>`).join('')}
+    </ul>
+  `;
+}
+
+render();
+</script>
+</body>
+</html>

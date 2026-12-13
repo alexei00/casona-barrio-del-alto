@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Maqueta 3D Interactiva — Casona Barrio del Alto, Puebla</title>
+<style>
+  :root {
+    --panel: rgba(252, 248, 241, 0.94);
+    --ink: #2b221b;
+    --muted: #6c5f53;
+    --accent: #b55436;
+    --talavera: #1f4e79;
+    --border: rgba(58, 48, 40, 0.16);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #1e1a17; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: var(--ink); }
+  #canvas-wrap { position: fixed; inset: 0; }
+
+  /* Top header pill */
+  .hud-top {
+    position: fixed; top: 12px; left: 12px; right: 12px; pointer-events: none;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; z-index: 10;
+  }
+  .title-box {
+    pointer-events: auto; background: var(--panel); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 14px; padding: 10px 14px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18); max-width: 390px;
+  }
+  .title-box h1 { font-family: Georgia, serif; font-size: 1rem; color: var(--ink); }
+  .title-box p { font-size: 0.76rem; color: var(--muted); margin-top: 2px; }
+
+  /* Right/Bottom controls */
+  .controls {
+    pointer-events: auto; background: var(--panel); backdrop-filter: blur(10px);
+    border: 1px solid var(--border); border-radius: 14px; padding: 10px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.18); display: flex; flex-direction: column; gap: 8px;
+    max-width: 290px;
+  }
+  .ctrl-section-title {
+    font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); margin-bottom: 3px;
+  }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 5px; }
+  button.btn {
+    border: 1px solid var(--border); background: #fffdf9; color: var(--ink);
+    padding: 6px 9px; border-radius: 8px; font-size: 0.76rem; font-weight: 600;
+    cursor: pointer; transition: all .15s; flex: 1 1 auto; text-align: center;
+  }
+  button.btn:hover { background: #f2e8dc; }
+  button.btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.btn.active-blue { background: var(--talavera); color: #fff; border-color: var(--talavera); }
+
+  /* Floating 3D labels */
+  #labels-layer { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+  .tag3d {
+    position: absolute; transform: translate(-50%, -50%);
+    background: rgba(43, 34, 27, 0.82); color: #fffdf9;
+    padding: 3px 8px; border-radius: 999px; font-size: 0.7rem; font-weight: 600;
+    white-space: nowrap; border: 1px solid rgba(255,255,255,0.22);
+    box-shadow: 0 2px 8px rgba(0,0,0,.25); transition: opacity .2s;
+  }
+  .tag3d.warn { background: rgba(168, 48, 30, 0.9); }
+  .tag3d.highlight { background: rgba(31, 78, 121, 0.9); }
+
+  /* Bottom hint bar */
+  .hint-bar {
+    position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
+    background: rgba(25, 20, 16, 0.76); color: #f6efe6; backdrop-filter: blur(6px);
+    padding: 6px 14px; border-radius: 999px; font-size: 0.74rem; z-index: 10;
+    pointer-events: none; white-space: nowrap;
+  }
+
+  /* Mobile collapse button */
+  #toggle-panel-btn {
+    display: none; pointer-events: auto; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 8px 12px; font-size: 0.8rem; font-weight: 700; cursor: pointer;
+  }
+  @media (max-width: 760px) {
+    .hud-top { flex-direction: column; align-items: stretch; }
+    .title-box { max-width: none; }
+    #toggle-panel-btn { display: inline-block; align-self: flex-end; }
+    .controls { max-width: none; }
+    .controls.collapsed { display: none; }
+    .hint-bar { font-size: 0.68rem; }
+  }
+</style>
+</head>
+<body>
+<div id="canvas-wrap"></div>
+<div id="labels-layer"></div>
+
+<div class="hud-top">
+  <div class="title-box">
+    <h1>Maqueta 3D — Casona Barrio del Alto</h1>
+    <p>Av. 18 Oriente 1447, Puebla · 508 m² terreno · 358 m² const. · Altura muros ~4.4 m</p>
+  </div>
+  <button id="toggle-panel-btn" onclick="toggleControls()">☰ Controles</button>
+  <div class="controls" id="controls-panel">
+    <div>
+      <div class="ctrl-section-title">Cámara / Recorrido</div>
+      <div class="btn-row">
+        <button class="btn active" id="cam-aerial" onclick="setCamera('aerial')">Aérea</button>
+        <button class="btn" id="cam-patio" onclick="setCamera('patio')">Dentro Patio</button>
+        <button class="btn" id="cam-corner" onclick="setCamera('corner')">Esquina Ext.</button>
+        <button class="btn" id="cam-arch" onclick="setCamera('arch')">Estancia Arco</button>
+      </div>
+    </div>
+    <div>
+      <div class="ctrl-section-title">Estado de la Obra</div>
+      <div class="btn-row">
+        <button class="btn active-blue" id="state-prop" onclick="setState('propuesta')">Propuesta Familiar</button>
+        <button class="btn" id="state-act" onclick="setState('actual')">Actual (+Añadidos)</button>
+      </div>
+    </div>
+    <div>
+      <div class="ctrl-section-title">Volumen & Ambiente</div>
+      <div class="btn-row">
+        <button class="btn" id="btn-roofs" onclick="toggleRoofs()">Techos: Abiertos</button>
+        <button class="btn" id="btn-light" onclick="toggleLighting()">Atardecer</button>
+        <button class="btn active" id="btn-labels" onclick="toggleLabels()">Etiquetas</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="hint-bar">Arrastra para rotar · Rueda / pellizca para zoom · Clic derecho / 2 dedos para mover</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+// Coordinate system (1 unit = 1 meter):
+// Lot: X from -12.5 to +12.5 (25.0 m, West to East)
+//      Z from -10.15 to +10.15 (20.3 m, North to South)
+// South (+Z = +10.15) = Av. 18 Oriente (cobblestone street)
+// West  (-X = -12.5)  = Calle Lateral (3 windows with iron grilles)
+// North (-Z = -10.15) = Colindancia Norte (interior)
+// East  (+X = +12.5)  = Colindancia Oriente (interior + tall trees)
+// Wall height: 4.4 m (colonial Puebla high ceilings), Parapet: 4.85 m
+
+const container = document.getElementById('canvas-wrap');
+const labelsLayer = document.getElementById('labels-layer');
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xc8dcf0);
+scene.fog = new THREE.FogExp2(0xd9e4ef, 0.0085);
+
+const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.2, 220);
+camera.position.set(17, 21, 24);
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+container.appendChild(renderer.domElement);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.maxPolarAngle = Math.PI / 2 - 0.02;
+controls.minDistance = 4;
+controls.maxDistance = 65;
+controls.target.set(0, 1.5, 0);
+
+// Lighting
+const hemiLight = new THREE.HemisphereLight(0xfff5e6, 0x7d6b59, 0.85);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xffdfba, 2.2);
+sunLight.position.set(-22, 24, 18);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(2048, 2048);
+sunLight.shadow.camera.left = -24;
+sunLight.shadow.camera.right = 24;
+sunLight.shadow.camera.top = 24;
+sunLight.shadow.camera.bottom = -24;
+sunLight.shadow.camera.near = 2;
+sunLight.shadow.camera.far = 80;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+
+// Lantern point lights inside patio (turned on at night / subtle warm glow at sunset)
+const lanternLights = [];
+function addLanternLight(x, y, z) {
+  const pl = new THREE.PointLight(0xffb563, 0.6, 12, 1.6);
+  pl.position.set(x, y, z);
+  scene.add(pl);
+  lanternLights.push(pl);
+  // Visual farol
+  const lamp = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.12, 0.09, 0.28, 6),
+    new THREE.MeshStandardMaterial({ color: 0xffd584, emissive: 0xffa033, emissiveIntensity: 1.2 })
+  );
+  lamp.position.set(x, y, z);
+  scene.add(lamp);
+}
+
+// Materials
+const mat = {
+  plasterInt: new THREE.MeshStandardMaterial({ color: 0xf1e7d8, roughness: 0.92 }),
+  plasterDado: new THREE.MeshStandardMaterial({ color: 0xc27a56, roughness: 0.9 }),
+  facadeBlue: new THREE.MeshStandardMaterial({ color: 0x1d68b8, roughness: 0.85 }),
+  facadeColonial: new THREE.MeshStandardMaterial({ color: 0xd9a06c, roughness: 0.88 }), // warm Puebla ochre-terracotta option
+  cantera: new THREE.MeshStandardMaterial({ color: 0x9b9286, roughness: 0.88 }),
+  woodDark: new THREE.MeshStandardMaterial({ color: 0x4d301d, roughness: 0.78 }),
+  woodWarm: new THREE.MeshStandardMaterial({ color: 0x73492c, roughness: 0.75 }),
+  terracottaFloor: new THREE.MeshStandardMaterial({ color: 0xb86646, roughness: 0.82 }),
+  patioStone: new THREE.MeshStandardMaterial({ color: 0xc79e7f, roughness: 0.86 }),
+  talavera: new THREE.MeshStandardMaterial({ color: 0x1f5692, roughness: 0.35, metalness: 0.05 }),
+  water: new THREE.MeshStandardMaterial({ color: 0x4aa3c8, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.85 }),
+  iron: new THREE.MeshStandardMaterial({ color: 0x22201e, roughness: 0.5, metalness: 0.65 }),
+  foliage: new THREE.MeshStandardMaterial({ color: 0x426e3a, roughness: 0.9 }),
+  bougainvillea: new THREE.MeshStandardMaterial({ color: 0xc92c6d, roughness: 0.85 }),
+  pot: new THREE.MeshStandardMaterial({ color: 0xa85232, roughness: 0.88 }),
+  orange: new THREE.MeshStandardMaterial({ color: 0xf08a1d, roughness: 0.6 }),
+  street: new THREE.MeshStandardMaterial({ color: 0x6b655e, roughness: 0.95 }),
+  sidewalk: new THREE.MeshStandardMaterial({ color: 0xb8afa3, roughness: 0.92 }),
+  linen: new THREE.MeshStandardMaterial({ color: 0xede6da, roughness: 0.95 }),
+  leather: new THREE.MeshStandardMaterial({ color: 0x8f4e2b, roughness: 0.65 }),
+  roofTile: new THREE.MeshStandardMaterial({ color: 0x9c4e35, roughness: 0.85 }),
+  additionWarn: new THREE.MeshStandardMaterial({ color: 0xc9422e, roughness: 0.75, transparent: true, opacity: 0.72 }),
+  carBody: new THREE.MeshStandardMaterial({ color: 0x3b4d5c, roughness: 0.35, metalness: 0.4 }),
+  carBody2: new THREE.MeshStandardMaterial({ color: 0xd6d1c9, roughness: 0.35, metalness: 0.35 }),
+  towerCream: new THREE.MeshStandardMaterial({ color: 0xf7f0d6, roughness: 0.85 }),
+  towerBlue: new THREE.MeshStandardMaterial({ color: 0x7cb7d9, roughness: 0.8 }),
+  domeTile: new THREE.MeshStandardMaterial({ color: 0xb8532a, roughness: 0.7 }),
+};
+
+// Helper to add boxes easily
+function addBox(parent, w, h, d, x, y, z, material, cast = true, receive = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+  m.position.set(x, y, z);
+  m.castShadow = cast;
+  m.receiveShadow = receive;
+  parent.add(m);
+  return m;
+}
+
+// ==========================================
+// 1. GROUND & STREETS
+// ==========================================
+const envGroup = new THREE.Group();
+scene.add(envGroup);
+
+// Base earth
+addBox(envGroup, 140, 0.4, 140, 0, -0.25, 0, new THREE.MeshStandardMaterial({ color: 0xd6cec2, roughness: 1 }), false, true);
+// South Street: Av. 18 Oriente
+addBox(envGroup, 70, 0.12, 9, 0, -0.02, 16.5, mat.street, false, true);
+addBox(envGroup, 35, 0.18, 2.2, -2, 0.04, 11.25, mat.sidewalk, false, true);
+// West Street: Calle Lateral
+addBox(envGroup, 9, 0.12, 65, -18.5, -0.02, 0, mat.street, false, true);
+addBox(envGroup, 2.2, 0.18, 25, -13.6, 0.04, 0, mat.sidewalk, false, true);
+
+// Neighboring background trees behind East/North walls (seen in photos #07, #48)
+function addTree(parent, x, z, scale = 1) {
+  const g = new THREE.Group();
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * scale, 0.32 * scale, 3.2 * scale, 7), mat.woodDark);
+  trunk.position.y = 1.6 * scale;
+  trunk.castShadow = true;
+  g.add(trunk);
+  const crown1 = new THREE.Mesh(new THREE.DodecahedronGeometry(2.1 * scale, 1), mat.foliage);
+  crown1.position.set(0, 4.2 * scale, 0);
+  crown1.castShadow = true;
+  g.add(crown1);
+  const crown2 = new THREE.Mesh(new THREE.DodecahedronGeometry(1.5 * scale, 1), mat.foliage);
+  crown2.position.set(0.9 * scale, 3.6 * scale, 0.6 * scale);
+  crown2.castShadow = true;
+  g.add(crown2);
+  g.position.set(x, 0, z);
+  parent.add(g);
+}
+addTree(envGroup, 15.5, -6.5, 1.45);
+addTree(envGroup, 16.2, -1.5, 1.25);
+addTree(envGroup, 15.0, 4.0, 1.1);
+
+// Historic Baroque Church Bell Tower (seen rising beyond SW corner in photo #28!)
+const towerGroup = new THREE.Group();
+towerGroup.position.set(-25, 0, 26);
+addBox(towerGroup, 4.6, 12, 4.6, 0, 6, 0, mat.towerCream, false, false);
+addBox(towerGroup, 3.8, 4.5, 3.8, 0, 14.2, 0, mat.towerBlue, false, false);
+addBox(towerGroup, 3.3, 3.8, 3.3, 0, 18.2, 0, mat.towerCream, false, false);
+const dome = new THREE.Mesh(new THREE.SphereGeometry(1.6, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat.towerBlue);
+dome.position.y = 20.1;
+towerGroup.add(dome);
+const mainDome = new THREE.Mesh(new THREE.SphereGeometry(3.2, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat.domeTile);
+mainDome.position.set(4.5, 13.5, 3.5);
+towerGroup.add(mainDome);
+envGroup.add(towerGroup);
+
+// ==========================================
+// 2. HOUSE SHELL (LOT 25.0 m × 20.3 m)
+// ==========================================
+const houseGroup = new THREE.Group();
+scene.add(houseGroup);
+
+const H = 4.4;       // Main wall height
+const PAR = 4.85;    // Parapet height
+const T = 0.42;      // Thick colonial masonry outer walls
+
+// Floor slabs
+// Entire lot interior terracotta floor
+addBox(houseGroup, 24.8, 0.16, 20.1, 0, 0.08, 0, mat.terracottaFloor, false, true);
+// Patio central stone floor (X: -8.0 to +8.0? Let's match exact wing depths!)
+// Wing depths:
+// North wing: Z from -10.15 to -5.65 (depth 4.5 m)
+// South wing: Z from +5.65 to +10.15 (depth 4.5 m)
+// West wing:  X from -12.5 to -8.2   (depth 4.3 m)
+// East wing:  X from +8.2  to +12.5  (depth 4.3 m)
+// Open patio: X from -8.2 to +8.2 (16.4 m) × Z from -5.65 to +5.65 (11.3 m) -> ~185 m² incl. 1.5m perimeter corridor!
+addBox(houseGroup, 16.4, 0.17, 11.3, 0, 0.085, 0, mat.patioStone, false, true);
+
+// OUTER PERIMETER WALLS (with facade openings)
+// North outer wall (solid colindancia)
+addBox(houseGroup, 25.0, PAR, T, 0, PAR / 2, -10.15, mat.plasterInt);
+// East outer wall (solid colindancia)
+addBox(houseGroup, T, PAR, 20.3, 12.5, PAR / 2, 0, mat.plasterInt);
+
+// West outer wall (Calle Lateral — painted colonial blue outside with 3 grilled windows!)
+const westWall = new THREE.Group();
+houseGroup.add(westWall);
+addBox(westWall, T, PAR, 20.3, -12.5, PAR / 2, 0, mat.facadeBlue);
+// 3 colonial windows with black wrought-iron grilles on West facade
+[-6.0, -1.5, 3.0].forEach(wz => {
+  addBox(westWall, 0.5, 1.8, 1.25, -12.52, 2.2, wz, mat.woodDark);
+  // Iron grille frame
+  addBox(westWall, 0.06, 1.85, 1.32, -12.76, 2.2, wz, mat.iron);
+});
+
+// South outer wall (Av. 18 Oriente — painted blue outside with Zaguán + Cochera openings!)
+// Zaguán: X from -1.0 to +1.8 (width 2.8m)
+// Cochera (cortina): X from +3.0 to +7.8 (width 4.8m)
+const southWall = new THREE.Group();
+houseGroup.add(southWall);
+// Segment 1: SW corner (-12.5) to Zaguán (-1.0) -> width 11.5, center -6.75
+addBox(southWall, 11.5, PAR, T, -6.75, PAR / 2, 10.15, mat.facadeBlue);
+// Corner Terracotta Finial (remate de barro on SW corner, photo #49-51!)
+addBox(southWall, 0.55, 0.5, 0.55, -12.45, PAR + 0.25, 10.1, mat.facadeBlue);
+const finial = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), mat.pot);
+finial.scale.set(0.85, 1.35, 0.85);
+finial.position.set(-12.45, PAR + 0.85, 10.1);
+southWall.add(finial);
+// Segment above Zaguán
+addBox(southWall, 2.8, PAR - 3.3, T, 0.4, 3.3 + (PAR - 3.3) / 2, 10.15, mat.facadeBlue);
+// Zaguán wooden double gate
+addBox(southWall, 2.65, 3.25, 0.14, 0.4, 1.65, 10.15, mat.woodDark);
+// Segment between Zaguán (+1.8) and Cochera (+3.0)
+addBox(southWall, 1.2, PAR, T, 2.4, PAR / 2, 10.15, mat.facadeBlue);
+// Segment above Cochera (+3.0 to +7.8)
+addBox(southWall, 4.8, PAR - 3.1, T, 5.4, 3.1 + (PAR - 3.1) / 2, 10.15, mat.facadeBlue);
+// Cochera wooden colonial gate (slightly ajar or textured)
+const cocheraGate = addBox(southWall, 4.7, 3.05, 0.14, 5.4, 1.55, 10.15, mat.woodWarm);
+// Segment right of Cochera (+7.8 to +12.5) -> width 4.7, center 10.15
+addBox(southWall, 4.7, PAR, T, 10.15, PAR / 2, 10.15, mat.facadeBlue);
+
+// ==========================================
+// 3. INNER COURTYARD WALLS (CRUJÍAS) & DOORWAYS
+// ==========================================
+function addWallWithDoors(x1, z1, x2, z2, doorPositions = []) {
+  const dx = x2 - x1, dz = z2 - z1;
+  const len = Math.hypot(dx, dz);
+  const angle = Math.atan2(dz, dx);
+  const g = new THREE.Group();
+  g.position.set(x1, 0, z1);
+  g.rotation.y = -angle;
+
+  const sorted = [...doorPositions].sort((a, b) => a.pos - b.pos);
+  let cursor = 0;
+  const thick = 0.34;
+  sorted.forEach(d => {
+    const start = d.pos - d.w / 2;
+    if (start > cursor) {
+      const segW = start - cursor;
+      addBox(g, segW, H, thick, cursor + segW / 2, H / 2, 0, mat.plasterInt);
+      // Warm terracotta dado along courtyard side
+      addBox(g, segW, 0.95, thick + 0.03, cursor + segW / 2, 0.48, 0, mat.plasterDado);
+    }
+    // Header above door
+    const dh = d.h || 2.75;
+    addBox(g, d.w, H - dh, thick, d.pos, dh + (H - dh) / 2, 0, mat.plasterInt);
+    // Cantera frame
+    addBox(g, 0.16, dh, thick + 0.08, d.pos - d.w / 2, dh / 2, 0, mat.cantera);
+    addBox(g, 0.16, dh, thick + 0.08, d.pos + d.w / 2, dh / 2, 0, mat.cantera);
+    addBox(g, d.w + 0.32, 0.18, thick + 0.08, d.pos, dh + 0.09, 0, mat.cantera);
+    if (!d.open) {
+      addBox(g, d.w - 0.12, dh - 0.05, 0.08, d.pos, dh / 2, 0, mat.woodDark);
+    }
+    cursor = d.pos + d.w / 2;
+  });
+  if (cursor < len) {
+    const segW = len - cursor;
+    addBox(g, segW, H, thick, cursor + segW / 2, H / 2, 0, mat.plasterInt);
+    addBox(g, segW, 0.95, thick + 0.03, cursor + segW / 2, 0.48, 0, mat.plasterDado);
+  }
+  houseGroup.add(g);
+}
+
+// Courtyard North inner wall (Z = -5.65, X from -8.2 to +8.2, len 16.4)
+addWallWithDoors(-8.2, -5.65, 8.2, -5.65, [
+  { pos: 2.2, w: 1.6, h: 2.8, open: false },   // Cocina
+  { pos: 6.5, w: 1.35, h: 2.75, open: false }, // Rec 2
+  { pos: 12.2, w: 1.8, h: 2.85, open: false }  // Master Suite
+]);
+// Courtyard South inner wall (Z = +5.65, X from -8.2 to +8.2, len 16.4)
+addWallWithDoors(-8.2, 5.65, 8.2, 5.65, [
+  { pos: 3.2, w: 1.6, h: 2.85, open: false },  // Estancia
+  { pos: 8.6, w: 2.2, h: 3.1, open: true },    // Zaguán Arch!
+  { pos: 13.6, w: 1.4, h: 2.7, open: false }   // Cochera access
+]);
+// Courtyard West inner wall (X = -8.2, Z from -5.65 to +5.65, len 11.3)
+addWallWithDoors(-8.2, -5.65, -8.2, 5.65, [
+  { pos: 3.2, w: 1.7, h: 2.8, open: false },   // Comedor
+  { pos: 8.0, w: 1.35, h: 2.75, open: false }  // Estudio
+]);
+// Courtyard East inner wall (X = +8.2, Z from -5.65 to +5.65, len 11.3)
+addWallWithDoors(8.2, -5.65, 8.2, 5.65, [
+  { pos: 2.8, w: 1.35, h: 2.75, open: false }, // Rec 3
+  { pos: 8.2, w: 1.35, h: 2.75, open: false }  // Rec 4 / Visitas
+]);
+
+// ==========================================
+// 4. INTERIOR PARTITIONS & THE ARCH OF CANTERA (SW!)
+// ==========================================
+const partH = H - 0.1;
+// North wing partitions: Cocina (-12.5..-5.2) | Rec 2 (-5.2..+1.5) | Master (+1.5..+12.5)
+addBox(houseGroup, 0.24, partH, 4.5, -5.2, partH / 2, -7.9, mat.plasterInt);
+addBox(houseGroup, 0.24, partH, 4.5, 1.5, partH / 2, -7.9, mat.plasterInt);
+// Master internal bathroom/closet divider
+addBox(houseGroup, 0.18, partH, 3.0, 8.2, partH / 2, -8.6, mat.plasterInt);
+
+// West wing partitions: Cocina/Comedor (-5.65) | Comedor/Estudio (+0.2) | Estudio/Estancia (+5.65)
+addBox(houseGroup, 4.3, partH, 0.24, -10.35, partH / 2, -5.65, mat.plasterInt);
+addBox(houseGroup, 4.3, partH, 0.24, -10.35, partH / 2, 0.2, mat.plasterInt);
+
+// East wing partitions: Master/Rec3 (-5.65) | Rec3/Rec4 (+0.2) | Rec4/Servicios (+5.65)
+addBox(houseGroup, 4.3, partH, 0.24, 10.35, partH / 2, -5.65, mat.plasterInt);
+addBox(houseGroup, 4.3, partH, 0.24, 10.35, partH / 2, 0.2, mat.plasterInt);
+addBox(houseGroup, 4.3, partH, 0.24, 10.35, partH / 2, 5.65, mat.plasterInt);
+
+// South wing partitions:
+// Zaguán walls (X = -1.0 and X = +1.8)
+addBox(houseGroup, 0.28, partH, 4.5, -1.0, partH / 2, 7.9, mat.plasterInt);
+addBox(houseGroup, 0.28, partH, 4.5, 1.8, partH / 2, 7.9, mat.plasterInt);
+// Cochera / Servicios wall (X = +8.2)
+addBox(houseGroup, 0.28, partH, 4.5, 8.2, partH / 2, 7.9, mat.plasterInt);
+
+// THE ICONIC ARCH OF CANTERA (between Local Esquina and Cuarto 1 at X = -6.5, Z = 5.65..10.15)
+const archGroup = new THREE.Group();
+archGroup.position.set(-6.5, 0, 7.9);
+// Left & right piers
+addBox(archGroup, 0.34, partH, 0.85, 0, partH / 2, -1.82, mat.plasterInt);
+addBox(archGroup, 0.34, partH, 0.85, 0, partH / 2, 1.82, mat.plasterInt);
+// Spandrel above arch
+addBox(archGroup, 0.34, 1.15, 2.8, 0, 3.72, 0, mat.plasterInt);
+// Arch curve ring (semi-circular segments)
+const archR = 1.4;
+for (let i = 0; i <= 10; i++) {
+  const a = (i / 10) * Math.PI;
+  const seg = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, 0.42), i === 5 ? mat.cantera : mat.plasterInt);
+  seg.position.set(0, 2.1 + Math.sin(a) * archR * 0.72, Math.cos(a) * archR);
+  seg.rotation.x = -a + Math.PI / 2;
+  archGroup.add(seg);
+}
+// Prominent carved keystone (clave de cantera)
+addBox(archGroup, 0.42, 0.48, 0.32, 0, 3.22, 0, mat.cantera);
+houseGroup.add(archGroup);
+
+// ==========================================
+// 5. PROPUESTA FAMILIAR DETAILS (PATIO, FURNITURE, GARDEN)
+// ==========================================
+const propuestaGroup = new THREE.Group();
+scene.add(propuestaGroup);
+
+// Octagonal Fountain (Pileta) in Patio Center (with Cantera + Talavera rim + Water)
+const fountain = new THREE.Group();
+fountain.position.set(-0.6, 0, 0.2);
+const outerOct = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.95, 0.78, 8), mat.cantera);
+outerOct.position.y = 0.45; outerOct.castShadow = true; outerOct.receiveShadow = true;
+fountain.add(outerOct);
+const talaveraRim = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 1.78, 0.1, 8), mat.talavera);
+talaveraRim.position.y = 0.85;
+fountain.add(talaveraRim);
+const waterMesh = new THREE.Mesh(new THREE.CylinderGeometry(1.52, 1.52, 0.08, 8), mat.water);
+waterMesh.position.y = 0.82;
+fountain.add(waterMesh);
+propuestaGroup.add(fountain);
+
+// Perimeter Shaded Corridor Beams (Corredor Colonial)
+for (let x = -7.6; x <= 7.6; x += 2.53) {
+  addBox(propuestaGroup, 0.16, 3.2, 0.16, x, 1.65, -4.15, mat.woodDark);
+  addBox(propuestaGroup, 0.16, 3.2, 0.16, x, 1.65, 4.15, mat.woodDark);
+}
+// Corridor lintel beams
+addBox(propuestaGroup, 15.6, 0.22, 0.22, 0, 3.25, -4.15, mat.woodDark);
+addBox(propuestaGroup, 15.6, 0.22, 0.22, 0, 3.25, 4.15, mat.woodDark);
+addBox(propuestaGroup, 0.22, 0.22, 8.5, -6.7, 3.25, 0, mat.woodDark);
+addBox(propuestaGroup, 0.22, 0.22, 8.5, 6.7, 3.25, 0, mat.woodDark);
+
+// NW Outdoor Pergola (where the old NW bathroom addition was removed!)
+for (let z = -3.8; z <= -0.6; z += 0.45) {
+  addBox(propuestaGroup, 3.6, 0.08, 0.12, -4.7, 3.18, z, mat.woodWarm);
+}
+
+// Potted Citrus Trees & Bougainvillea in Patio
+function addCitrusPot(x, z) {
+  const g = new THREE.Group();
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.24, 0.55, 10), mat.pot);
+  pot.position.y = 0.35; pot.castShadow = true; g.add(pot);
+  const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 0.9, 6), mat.woodDark);
+  tr.position.y = 0.95; g.add(tr);
+  const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(0.62, 1), mat.foliage);
+  cr.position.y = 1.55; cr.castShadow = true; g.add(cr);
+  for (let i = 0; i < 4; i++) {
+    const or = new THREE.Mesh(new THREE.SphereGeometry(0.07, 6, 6), mat.orange);
+    or.position.set(Math.cos(i * 1.6) * 0.45, 1.45 + (i % 2) * 0.2, Math.sin(i * 1.6) * 0.45);
+    g.add(or);
+  }
+  g.position.set(x, 0, z);
+  propuestaGroup.add(g);
+}
+addCitrusPot(-5.8, 3.6);
+addCitrusPot(5.8, 3.6);
+addCitrusPot(5.8, -3.5);
+addCitrusPot(-2.5, -3.6);
+
+// Climbing Magenta Bougainvillea on SW courtyard corner
+for (let i = 0; i < 9; i++) {
+  const b = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45 + Math.random() * 0.25, 0), i % 3 === 0 ? mat.foliage : mat.bougainvillea);
+  b.position.set(-7.6 + (i % 3) * 0.5, 1.1 + i * 0.34, 5.1 - (i % 2) * 0.35);
+  b.castShadow = true;
+  propuestaGroup.add(b);
+}
+
+// Courtyard Warm Lanterns (Faroles)
+addLanternLight(-4.0, 2.7, 5.3);
+addLanternLight(4.0, 2.7, 5.3);
+addLanternLight(0, 2.7, -5.3);
+addLanternLight(-7.8, 2.7, 0);
+addLanternLight(7.8, 2.7, 0);
+
+// Stylized Interior Furniture (for human scale!)
+// Estancia SW: Leather sofa + coffee table + rug
+addBox(propuestaGroup, 3.2, 0.04, 2.4, -9.2, 0.18, 7.9, mat.linen, false, true);
+addBox(propuestaGroup, 2.4, 0.72, 0.9, -9.2, 0.52, 9.2, mat.leather);
+addBox(propuestaGroup, 1.3, 0.42, 0.8, -9.2, 0.38, 7.8, mat.woodDark);
+addBox(propuestaGroup, 2.2, 0.72, 0.9, -3.6, 0.52, 9.2, mat.linen);
+
+// Cocina NW: Talavera Island!
+addBox(propuestaGroup, 2.6, 0.92, 1.1, -8.8, 0.62, -7.8, mat.talavera);
+addBox(propuestaGroup, 2.7, 0.08, 1.2, -8.8, 1.1, -7.8, mat.cantera);
+
+// Comedor West: Long wooden table
+addBox(propuestaGroup, 1.2, 0.76, 3.2, -10.3, 0.54, -2.7, mat.woodDark);
+
+// Master Suite NE: King Bed + Rug + En-suite Master Bathroom (X = +8.3..+12.2, Z = -9.9..-5.9)
+addBox(propuestaGroup, 3.2, 0.04, 3.0, 4.8, 0.18, -7.9, mat.linen, false, true);
+addBox(propuestaGroup, 2.1, 0.55, 2.2, 4.8, 0.44, -8.6, mat.linen);
+addBox(propuestaGroup, 2.2, 1.15, 0.16, 4.8, 0.74, -9.75, mat.woodDark);
+
+// Helper to draw a clear, visible bathroom module (tile floor + glass shower + vanity + WC)
+const bathFloorMat = new THREE.MeshStandardMaterial({ color: 0xdbe8f4, roughness: 0.45 });
+const ceramicMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 });
+const glassMat = new THREE.MeshStandardMaterial({ color: 0xaad4eb, transparent: true, opacity: 0.42, roughness: 0.1 });
+
+function addBathroom(x, z, w, d, hasTub = false) {
+  const bg = new THREE.Group();
+  bg.position.set(x, 0, z);
+  // Tiled bathroom floor + Talavera accent strip
+  addBox(bg, w, 0.05, d, 0, 0.19, 0, bathFloorMat, false, true);
+  addBox(bg, w - 0.1, 0.06, 0.18, 0, 0.195, -d / 2 + 0.15, mat.talavera, false, true);
+  // Shower / Tub zone on one side
+  if (hasTub) {
+    addBox(bg, 1.7, 0.58, 0.85, -w / 2 + 1.0, 0.46, -d / 2 + 0.55, ceramicMat);
+    addBox(bg, 1.45, 0.1, 0.65, -w / 2 + 1.0, 0.72, -d / 2 + 0.55, mat.water);
+    // Walk-in shower next to tub
+    addBox(bg, 1.1, 2.1, 0.06, w / 2 - 1.25, 1.25, -d / 2 + 1.1, glassMat, false, false);
+  } else {
+    addBox(bg, 0.06, 2.1, d * 0.55, -w / 2 + 1.05, 1.25, -d / 4, glassMat, false, false);
+  }
+  // Vanity (wood + cantera + white sink)
+  addBox(bg, Math.min(1.5, w * 0.55), 0.85, 0.52, w / 2 - Math.min(0.85, w * 0.3), 0.6, d / 2 - 0.35, mat.woodDark);
+  addBox(bg, Math.min(1.54, w * 0.57), 0.06, 0.56, w / 2 - Math.min(0.85, w * 0.3), 1.04, d / 2 - 0.35, mat.cantera);
+  addBox(bg, 0.48, 0.14, 0.38, w / 2 - Math.min(0.85, w * 0.3), 1.12, d / 2 - 0.35, ceramicMat);
+  // WC
+  addBox(bg, 0.42, 0.45, 0.58, -w / 2 + 0.45, 0.42, d / 2 - 0.42, ceramicMat);
+  addBox(bg, 0.42, 0.78, 0.2, -w / 2 + 0.45, 0.6, d / 2 - 0.2, ceramicMat);
+  propuestaGroup.add(bg);
+}
+
+// 1. Baño Principal (Master Suite NE corner: X = 8.4..12.2, Z = -9.9..-6.0)
+addBathroom(10.3, -7.95, 3.7, 3.8, true);
+
+// 2. Baño Recámara 2 (North-center: partition + bath on left side of Rec 2, X = -5.0..-3.2, Z = -9.9..-6.0)
+addBox(propuestaGroup, 0.16, partH, 3.2, -3.1, partH / 2, -8.3, mat.plasterInt);
+addBathroom(-4.1, -7.95, 1.85, 3.7, false);
+addBox(propuestaGroup, 1.8, 0.52, 2.0, -0.8, 0.42, -8.6, mat.linen);
+
+// 3. Baño Recámara 3 (East wing: partition + bath on north edge of Rec 3, X = 8.4..12.2, Z = -5.5..-3.9)
+addBox(propuestaGroup, 3.2, partH, 0.16, 10.6, partH / 2, -3.85, mat.plasterInt);
+addBathroom(10.3, -4.7, 3.7, 1.55, false);
+addBox(propuestaGroup, 2.0, 0.52, 1.8, 10.6, 0.42, -1.7, mat.linen);
+
+// 4. Baño Recámara 4 / Visitas (East wing: partition + bath on south edge of Rec 4, X = 8.4..12.2, Z = 3.9..5.5)
+addBox(propuestaGroup, 3.2, partH, 0.16, 10.6, partH / 2, 3.85, mat.plasterInt);
+addBathroom(10.3, 4.7, 3.7, 1.55, false);
+addBox(propuestaGroup, 2.0, 0.52, 1.8, 10.6, 0.42, 1.9, mat.linen);
+
+// 5. Medio Baño de Visitas (SE wing, facing patio corridor: X = 8.4..10.4, Z = 5.8..7.6)
+addBox(propuestaGroup, 0.16, partH, 2.0, 10.45, partH / 2, 6.8, mat.plasterInt);
+addBox(propuestaGroup, 2.1, partH, 0.16, 9.4, partH / 2, 7.8, mat.plasterInt);
+addBox(propuestaGroup, 1.9, 0.05, 1.8, 9.35, 0.19, 6.8, bathFloorMat, false, true);
+addBox(propuestaGroup, 0.8, 0.85, 0.45, 9.8, 0.6, 7.35, mat.woodDark);
+addBox(propuestaGroup, 0.42, 0.45, 0.55, 8.85, 0.42, 7.3, ceramicMat);
+
+// 2 Stylized Cars in Cochera (Av. 18 Ote, right of Zaguán: X = 3.0..7.8, Z = 5.8..9.9)
+function addCar(x, z, bodyMat) {
+  const c = new THREE.Group();
+  addBox(c, 1.75, 0.65, 3.9, 0, 0.55, 0, bodyMat);
+  addBox(c, 1.55, 0.52, 2.0, 0, 1.1, -0.15, bodyMat);
+  c.position.set(x, 0.1, z);
+  propuestaGroup.add(c);
+}
+addCar(4.1, 7.8, mat.carBody);
+addCar(6.5, 7.8, mat.carBody2);
+
+// ==========================================
+// 6. ESTADO ACTUAL ADDITIONS (TOGGLEABLE)
+// ==========================================
+const actualGroup = new THREE.Group();
+actualGroup.visible = false;
+scene.add(actualGroup);
+
+// Old bare concrete fountain
+const oldFountain = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.95, 0.78, 8), mat.cantera);
+oldFountain.position.set(-0.6, 0.45, 0.2);
+actualGroup.add(oldFountain);
+
+// Baño Añadido in NW Corner of Patio (translucent red highlight!)
+addBox(actualGroup, 3.4, 3.1, 3.6, -6.5, 1.65, -3.85, mat.additionWarn);
+
+// Cubículo Alto + Fregaderos on North Wall of Patio (translucent red highlight!)
+addBox(actualGroup, 1.8, 3.5, 1.6, -0.5, 1.85, -4.85, mat.additionWarn);
+addBox(actualGroup, 2.0, 0.95, 1.0, -2.4, 0.55, -5.1, mat.additionWarn);
+
+// Leaning old rotten wooden beams in NW courtyard
+for (let i = 0; i < 4; i++) {
+  const beam = new THREE.Mesh(new THREE.BoxGeometry(0.18, 4.4, 0.18), mat.woodDark);
+  beam.position.set(-5.0 + i * 0.55, 2.0, -2.0);
+  beam.rotation.x = 0.32;
+  beam.rotation.z = (i - 1.5) * 0.08;
+  actualGroup.add(beam);
+}
+
+// ==========================================
+// 7. ROOFS & VIGUERÍA (TOGGLEABLE)
+// ==========================================
+const roofGroup = new THREE.Group();
+roofGroup.visible = false; // Open cutaway by default so user sees interior rooms!
+scene.add(roofGroup);
+
+// 4 Perimeter roof slabs around the open central patio
+addBox(roofGroup, 25.2, 0.28, 4.7, 0, H + 0.14, -7.85, mat.roofTile);
+addBox(roofGroup, 25.2, 0.28, 4.7, 0, H + 0.14, 7.85, mat.roofTile);
+addBox(roofGroup, 4.5, 0.28, 11.4, -10.35, H + 0.14, 0, mat.roofTile);
+addBox(roofGroup, 4.5, 0.28, 11.4, 10.35, H + 0.14, 0, mat.roofTile);
+
+// ==========================================
+// 8. FLOATING 3D LABELS
+// ==========================================
+const labelDefsPropuesta = [
+  { text: 'Recámara Principal (NE)', pos: new THREE.Vector3(5.0, 3.2, -7.8), cls: 'highlight' },
+  { text: 'Baño Principal (Tina)', pos: new THREE.Vector3(10.3, 2.4, -7.9), cls: 'highlight' },
+  { text: 'Recámara 2', pos: new THREE.Vector3(-0.8, 3.0, -7.8), cls: '' },
+  { text: 'Baño 2', pos: new THREE.Vector3(-4.1, 2.2, -7.9), cls: '' },
+  { text: 'Cocina Poblana (NW)', pos: new THREE.Vector3(-8.8, 3.0, -7.8), cls: '' },
+  { text: 'Comedor', pos: new THREE.Vector3(-10.3, 3.0, -2.7), cls: '' },
+  { text: 'Estudio', pos: new THREE.Vector3(-10.3, 3.0, 2.9), cls: '' },
+  { text: 'Estancia + Arco Cantera (SW)', pos: new THREE.Vector3(-6.5, 3.5, 7.9), cls: 'highlight' },
+  { text: 'Zaguán', pos: new THREE.Vector3(0.4, 3.0, 7.9), cls: '' },
+  { text: 'Cochera 2 Autos (Cortina)', pos: new THREE.Vector3(5.3, 3.0, 7.9), cls: 'highlight' },
+  { text: '1/2 Baño Visitas', pos: new THREE.Vector3(9.35, 2.2, 6.8), cls: '' },
+  { text: 'Lavado / Bodega', pos: new THREE.Vector3(11.1, 3.0, 8.9), cls: '' },
+  { text: 'Recámara 3 + Baño 3', pos: new THREE.Vector3(10.3, 3.0, -2.6), cls: '' },
+  { text: 'Rec. 4 / Visitas + Baño 4', pos: new THREE.Vector3(10.3, 3.0, 2.8), cls: '' },
+  { text: 'Patio Central + Fuente', pos: new THREE.Vector3(-0.6, 1.8, 0.2), cls: '' },
+  { text: '⛪ Campanario', pos: new THREE.Vector3(-25, 22.5, 26), cls: '' }
+];
+
+const labelDefsActual = [
+  { text: 'Añadido: Baño NW (a retirar)', pos: new THREE.Vector3(-6.5, 3.6, -3.8), cls: 'warn' },
+  { text: 'Añadido: Cubículo + Fregaderos N', pos: new THREE.Vector3(-1.2, 4.0, -4.9), cls: 'warn' },
+  { text: 'Arco de Cantera (Real)', pos: new THREE.Vector3(-6.5, 3.5, 7.9), cls: 'highlight' },
+  { text: 'Cortina Metálica (Av. 18 Ote)', pos: new THREE.Vector3(5.3, 3.0, 7.9), cls: 'highlight' },
+  { text: 'Zaguán Original', pos: new THREE.Vector3(0.4, 3.0, 7.9), cls: '' },
+  { text: 'Patio con Pileta y Vigas', pos: new THREE.Vector3(-0.6, 1.8, 0.2), cls: '' }
+];
+
+let activeLabels = [];
+let showLabels = true;
+function rebuildLabels(mode) {
+  labelsLayer.innerHTML = '';
+  const defs = mode === 'propuesta' ? labelDefsPropuesta : labelDefsActual;
+  activeLabels = defs.map(d => {
+    const el = document.createElement('div');
+    el.className = `tag3d ${d.cls}`;
+    el.textContent = d.text;
+    labelsLayer.appendChild(el);
+    return { el, pos: d.pos };
+  });
+}
+rebuildLabels('propuesta');
+
+// ==========================================
+// 9. UI ACTIONS & SMOOTH CAMERA PRESETS
+// ==========================================
+let camGoal = null;
+const PRESETS = {
+  aerial: { pos: new THREE.Vector3(16, 22, 23), target: new THREE.Vector3(0, 1.0, 0) },
+  patio:  { pos: new THREE.Vector3(5.2, 1.75, -3.5), target: new THREE.Vector3(-3.5, 2.3, 4.2) },
+  corner: { pos: new THREE.Vector3(-22, 7.5, 22), target: new THREE.Vector3(-4, 2.2, 4) },
+  arch:   { pos: new THREE.Vector3(-2.6, 2.4, 6.4), target: new THREE.Vector3(-8.5, 1.8, 8.2) }
+};
+
+window.setCamera = (key) => {
+  ['aerial', 'patio', 'corner', 'arch'].forEach(k => {
+    document.getElementById('cam-' + k).classList.toggle('active', k === key);
+  });
+  camGoal = { pos: PRESETS[key].pos.clone(), target: PRESETS[key].target.clone() };
+  // If going inside patio or outside corner, turn roofs ON automatically for realism? Keep user choice except corner
+  if (key === 'corner' && !roofGroup.visible) {
+    roofGroup.visible = true;
+    document.getElementById('btn-roofs').textContent = 'Techos: Cerrados';
+  }
+  if (key === 'aerial' && roofGroup.visible) {
+    roofGroup.visible = false;
+    document.getElementById('btn-roofs').textContent = 'Techos: Abiertos';
+  }
+};
+
+window.setState = (mode) => {
+  const isProp = mode === 'propuesta';
+  propuestaGroup.visible = isProp;
+  actualGroup.visible = !isProp;
+  document.getElementById('state-prop').classList.toggle('active-blue', isProp);
+  document.getElementById('state-act').classList.toggle('active-blue', !isProp);
+  rebuildLabels(mode);
+};
+
+window.toggleRoofs = () => {
+  roofGroup.visible = !roofGroup.visible;
+  document.getElementById('btn-roofs').textContent = roofGroup.visible ? 'Techos: Cerrados' : 'Techos: Abiertos';
+};
+
+let isNight = false;
+window.toggleLighting = () => {
+  isNight = !isNight;
+  if (isNight) {
+    scene.background = new THREE.Color(0x162033);
+    scene.fog.color.setHex(0x162033);
+    sunLight.intensity = 0.25;
+    hemiLight.intensity = 0.3;
+    lanternLights.forEach(l => l.intensity = 3.2);
+    document.getElementById('btn-light').textContent = 'Noche (Faroles)';
+  } else {
+    scene.background = new THREE.Color(0xc8dcf0);
+    scene.fog.color.setHex(0xd9e4ef);
+    sunLight.intensity = 2.2;
+    hemiLight.intensity = 0.85;
+    lanternLights.forEach(l => l.intensity = 0.6);
+    document.getElementById('btn-light').textContent = 'Atardecer';
+  }
+};
+
+window.toggleLabels = () => {
+  showLabels = !showLabels;
+  labelsLayer.style.display = showLabels ? 'block' : 'none';
+  document.getElementById('btn-labels').classList.toggle('active', showLabels);
+};
+
+window.toggleControls = () => {
+  document.getElementById('controls-panel').classList.toggle('collapsed');
+};
+
+controls.addEventListener('start', () => { camGoal = null; });
+
+// Animation loop
+const projVec = new THREE.Vector3();
+function animate() {
+  requestAnimationFrame(animate);
+  if (camGoal) {
+    camera.position.lerp(camGoal.pos, 0.08);
+    controls.target.lerp(camGoal.target, 0.08);
+    if (camera.position.distanceTo(camGoal.pos) < 0.08) camGoal = null;
+  }
+  controls.update();
+  renderer.render(scene, camera);
+
+  if (showLabels) {
+    const w = window.innerWidth, h = window.innerHeight;
+    activeLabels.forEach(item => {
+      projVec.copy(item.pos).project(camera);
+      if (projVec.z > 1) {
+        item.el.style.opacity = '0';
+      } else {
+        const x = (projVec.x * 0.5 + 0.5) * w;
+        const y = (-projVec.y * 0.5 + 0.5) * h;
+        item.el.style.left = `${x}px`;
+        item.el.style.top = `${y}px`;
+        item.el.style.opacity = '1';
+      }
+    });
+  }
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+</script>
+</body>
+</html>

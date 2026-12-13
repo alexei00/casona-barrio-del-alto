@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Propuesta de Remodelación — Casona Barrio del Alto, Puebla</title>
+<meta name="description" content="Propuesta arquitectónica Colonial Poblano Restaurado para la casona en Av. 18 Oriente 1447, Barrio del Alto, Puebla: 9 vistas Antes/Después, plano 2D interactivo y maqueta 3D navegable." />
+<style>
+  :root {
+    --bg: #f6f1e9;
+    --card: #fffdf9;
+    --ink: #2b221b;
+    --muted: #6e6257;
+    --terracotta: #b55436;
+    --talavera: #1f4e79;
+    --border: #e5dccf;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg); color: var(--ink); line-height: 1.5;
+  }
+  /* Sticky Top Nav */
+  nav.topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(255, 253, 249, 0.94); backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-inner {
+    max-width: 1180px; margin: 0 auto; padding: 10px 16px;
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .brand { font-family: Georgia, serif; font-weight: 700; font-size: 1.05rem; color: var(--ink); text-decoration: none; }
+  .brand span { color: var(--terracotta); }
+  .nav-links { display: flex; flex-wrap: wrap; gap: 6px; }
+  .nav-links a {
+    text-decoration: none; color: var(--ink); font-size: 0.84rem; font-weight: 600;
+    padding: 6px 12px; border-radius: 999px; border: 1px solid transparent; transition: all .15s;
+  }
+  .nav-links a:hover { background: #efe6da; }
+  .nav-links a.cta { background: var(--talavera); color: #fff; }
+  .nav-links a.cta:hover { background: #163b5c; }
+
+  /* Hero */
+  .hero {
+    max-width: 1180px; margin: 0 auto; padding: 28px 16px 20px;
+  }
+  .hero-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 18px;
+    overflow: hidden; box-shadow: 0 8px 28px rgba(43,34,27,.06);
+    display: grid; grid-template-columns: 1.15fr 1fr; align-items: stretch;
+  }
+  @media (max-width: 860px) { .hero-card { grid-template-columns: 1fr; } }
+  .hero-img { min-height: 280px; background: #222; position: relative; }
+  .hero-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .hero-body { padding: 26px 24px; display: flex; flex-direction: column; justify-content: center; gap: 12px; }
+  .eyebrow {
+    font-size: 0.74rem; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--terracotta);
+  }
+  h1 { font-family: Georgia, serif; font-size: clamp(1.5rem, 3vw, 2.15rem); line-height: 1.2; }
+  .hero-sub { font-size: 0.92rem; color: var(--muted); }
+  .pill-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .pill {
+    background: #f5eee4; border: 1px solid var(--border); border-radius: 999px;
+    padding: 5px 12px; font-size: 0.8rem; font-weight: 600;
+  }
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+  .btn-primary, .btn-secondary {
+    text-decoration: none; padding: 10px 16px; border-radius: 10px; font-size: 0.88rem; font-weight: 700;
+    display: inline-flex; align-items: center; gap: 6px; transition: all .15s;
+  }
+  .btn-primary { background: var(--terracotta); color: #fff; }
+  .btn-primary:hover { background: #964127; }
+  .btn-secondary { background: #eef4fa; color: var(--talavera); border: 1px solid #c5d9ec; }
+  .btn-secondary:hover { background: #dfecf8; }
+
+  /* Sections */
+  section { max-width: 1180px; margin: 0 auto; padding: 26px 16px; }
+  .sec-head { margin-bottom: 18px; }
+  .sec-head h2 { font-family: Georgia, serif; font-size: clamp(1.3rem, 2.5vw, 1.75rem); }
+  .sec-head p { font-size: 0.9rem; color: var(--muted); margin-top: 4px; }
+
+  /* Before/After Gallery Grid */
+  .gallery-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px;
+  }
+  @media (max-width: 420px) { .gallery-grid { grid-template-columns: 1fr; } }
+  .ba-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    overflow: hidden; box-shadow: 0 4px 18px rgba(43,34,27,.05);
+    display: flex; flex-direction: column;
+  }
+  .ba-stage {
+    position: relative; width: 100%; aspect-ratio: 4 / 5; overflow: hidden;
+    background: #1c1815; user-select: none; touch-action: pan-y; cursor: ew-resize;
+  }
+  .ba-stage.square { aspect-ratio: 1 / 1; }
+  .ba-stage img {
+    position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; pointer-events: none;
+  }
+  .ba-before-wrap {
+    position: absolute; inset: 0; width: 50%; overflow: hidden;
+  }
+  .ba-before-wrap img {
+    position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; object-fit: cover;
+  }
+  .ba-divider {
+    position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: #fff;
+    box-shadow: 0 0 8px rgba(0,0,0,.5); pointer-events: none;
+  }
+  .ba-handle {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    width: 38px; height: 38px; border-radius: 50%; background: rgba(255,253,249,.95);
+    color: var(--ink); border: 2px solid var(--terracotta);
+    display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.85rem;
+    box-shadow: 0 3px 10px rgba(0,0,0,.35); pointer-events: none;
+  }
+  .ba-badge {
+    position: absolute; top: 10px; padding: 3px 9px; border-radius: 999px;
+    font-size: 0.7rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase;
+    background: rgba(25, 20, 16, 0.72); color: #fff; pointer-events: none;
+  }
+  .ba-badge.left { left: 10px; }
+  .ba-badge.right { right: 10px; background: rgba(181, 84, 54, 0.88); }
+  .ba-info { padding: 14px 16px; }
+  .ba-info h3 { font-family: Georgia, serif; font-size: 1.02rem; margin-bottom: 4px; }
+  .ba-info p { font-size: 0.83rem; color: var(--muted); }
+
+  /* Interactive Embeds */
+  .embed-box {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    overflow: hidden; box-shadow: 0 6px 22px rgba(43,34,27,.06);
+  }
+  .embed-bar {
+    padding: 12px 16px; border-bottom: 1px solid var(--border);
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    background: #faf5ed;
+  }
+  .embed-bar strong { font-family: Georgia, serif; font-size: 1rem; }
+  .embed-bar a {
+    text-decoration: none; font-size: 0.82rem; font-weight: 700; color: var(--talavera);
+    background: #eef4fa; border: 1px solid #c5d9ec; padding: 6px 12px; border-radius: 8px;
+  }
+  iframe.tool-frame { width: 100%; border: none; display: block; background: #faf6ef; }
+  iframe.plan-frame { height: 820px; }
+  iframe.model-frame { height: 640px; }
+  @media (max-width: 760px) {
+    iframe.plan-frame { height: 1020px; }
+    iframe.model-frame { height: 520px; }
+  }
+
+  /* Program Table */
+  .table-wrap {
+    background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+    overflow-x: auto; box-shadow: 0 4px 16px rgba(43,34,27,.04);
+  }
+  table { width: 100%; border-collapse: collapse; min-width: 620px; font-size: 0.88rem; }
+  th, td { text-align: left; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+  th { background: #f5eee4; font-weight: 700; font-size: 0.78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  tr:last-child td { border-bottom: none; }
+  .note-banner {
+    margin-top: 14px; background: #fdf6ec; border: 1px solid #ebd7b7; border-radius: 12px;
+    padding: 14px 16px; font-size: 0.84rem; color: #5b4322;
+  }
+  footer {
+    text-align: center; padding: 28px 16px 40px; color: var(--muted); font-size: 0.8rem;
+  }
+</style>
+</head>
+<body>
+
+<nav class="topbar">
+  <div class="nav-inner">
+    <a class="brand" href="#">Casona <span>Barrio del Alto</span></a>
+    <div class="nav-links">
+      <a href="#galeria">Antes / Después (9)</a>
+      <a href="#plano-2d">Plano 2D</a>
+      <a href="#maqueta-3d" class="cta">Maqueta 3D</a>
+      <a href="#programa">Programa</a>
+    </div>
+  </div>
+</nav>
+
+<div class="hero">
+  <div class="hero-card">
+    <div class="hero-img">
+      <img src="img/v3-despues.jpg" alt="Patio Central Colonial Poblano Restaurado" />
+    </div>
+    <div class="hero-body">
+      <div class="eyebrow">Propuesta Conceptual · 1 Solo Nivel</div>
+      <h1>Casona Barrio del Alto, Puebla</h1>
+      <p class="hero-sub">Av. 18 Oriente 1447 (esquina), Centro Histórico de Puebla. Restauración integral en estilo <strong>Colonial Poblano / Barroco Novohispano</strong> (madera, talavera, barro, terracota, cantera, herrería y vegetación).</p>
+      <div class="pill-grid">
+        <span class="pill">508 m² Terreno</span>
+        <span class="pill">358 m² Construcción</span>
+        <span class="pill">~150 m² Patio Central</span>
+        <span class="pill">4 Recámaras · 4.5 Baños</span>
+        <span class="pill">Cochera 2 Autos</span>
+      </div>
+      <div class="hero-actions">
+        <a href="#galeria" class="btn-primary">Ver 9 Vistas Antes / Después</a>
+        <a href="maqueta-3d.html" class="btn-secondary">Abrir Maqueta 3D Pantalla Completa ↗</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<section id="galeria">
+  <div class="sec-head">
+    <h2>Recorrido Fotorealista — Antes vs. Después</h2>
+    <p>Desliza la barra sobre cada imagen para comparar tu foto real con la propuesta terminada (todas estrictamente en <strong>1 solo piso</strong>).</p>
+  </div>
+  <div class="gallery-grid" id="gallery-root"></div>
+</section>
+
+<section id="plano-2d">
+  <div class="sec-head">
+    <h2>Plano 2D Interactivo (Actual vs. Propuesta Familiar)</h2>
+    <p>Alterna entre la distribución actual y la propuesta corregida v2, y toca cualquier espacio para ver dimensiones y notas de obra.</p>
+  </div>
+  <div class="embed-box">
+    <div class="embed-bar">
+      <strong>Plano Conceptual v2 — 508 m²</strong>
+      <a href="plano-2d.html" target="_blank" rel="noopener">Abrir en pestaña nueva ↗</a>
+    </div>
+    <iframe class="tool-frame plan-frame" src="plano-2d.html" title="Plano 2D Interactivo"></iframe>
+  </div>
+</section>
+
+<section id="maqueta-3d">
+  <div class="sec-head">
+    <h2>Maqueta 3D Navegable (Volúmenes, Alturas y 4.5 Baños)</h2>
+    <p>Rota libremente, baja a vista de ojo humano dentro del patio o activa el estado actual para ver el volumen de los añadidos NW y Norte.</p>
+  </div>
+  <div class="embed-box">
+    <div class="embed-bar">
+      <strong>Maqueta 3D Interactiva (Three.js)</strong>
+      <a href="maqueta-3d.html" target="_blank" rel="noopener">Abrir Pantalla Completa ↗</a>
+    </div>
+    <iframe class="tool-frame model-frame" src="maqueta-3d.html" title="Maqueta 3D Interactiva"></iframe>
+  </div>
+</section>
+
+<section id="programa">
+  <div class="sec-head">
+    <h2>Programa Arquitectónico & Notas Técnicas</h2>
+    <p>Distribución por crujías priorizando privacidad para las 4 recámaras y aprovechamiento de los vanos históricos existentes.</p>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Crujía / Zona</th><th>Espacios Propuestos</th><th>Sup. aprox.</th><th>Notas de Intervención</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Sur (Av. 18 Ote)</strong></td>
+          <td>Estancia Principal con Arco de Cantera (Local Esquina + Cuarto 1), Zaguán, Cochera 2 autos (vano real de cortina metálica), Lavado/Bodega + 1/2 baño</td>
+          <td>~118 m²</td>
+          <td>Respeta la ubicación real del arco (SW) y de la cortina (a la derecha del zaguán), cambiando a portón colonial de madera aprobado por INAH.</td>
+        </tr>
+        <tr>
+          <td><strong>Poniente (Calle lateral)</strong></td>
+          <td>Comedor Principal (10–12 pers.) + Estudio / Biblioteca</td>
+          <td>~48 m²</td>
+          <td>Aprovecha las 3 ventanas con herrería y funciona como colchón acústico frente a la calle lateral.</td>
+        </tr>
+        <tr>
+          <td><strong>Norte (Fondo interior)</strong></td>
+          <td>Cocina Poblana (NW) + Recámara 2 con baño + <strong>Recámara Principal (Esquina NE)</strong> con vestidor y baño principal</td>
+          <td>~112 m²</td>
+          <td>Recámara Principal en la esquina más silenciosa y privada del predio, lejos de ambas calles.</td>
+        </tr>
+        <tr>
+          <td><strong>Oriente (Interior)</strong></td>
+          <td>Recámara 3 con baño + Recámara 4 / Visitas con baño</td>
+          <td>~52 m²</td>
+          <td>Ambas recámaras 100% interiores, rodeadas de vegetación colindante.</td>
+        </tr>
+        <tr>
+          <td><strong>Patio Central</strong></td>
+          <td>Fuente octagonal en cantera/talavera, corredor sombreado, pérgola comedor (NW) y jardín</td>
+          <td>~150 m²</td>
+          <td>Se retiran los dos añadidos de vecindad (baño NW y cubículo alto + fregaderos de pared Norte) para recuperar la geometría colonial pura.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="note-banner">
+    <strong>Nota INAH y levantamiento:</strong> Barrio del Alto pertenece a la Zona de Monumentos Históricos de Puebla. Antes de ofertar o iniciar obra conviene validar ficha catastral INAH, hacer levantamiento físico / escaneo LiDAR y medir el claro exacto del cuarto de la cortina metálica para confirmar holgura de 2 autos.
+  </div>
+</section>
+
+<footer>
+  Propuesta conceptual visual · Casona Av. 18 Oriente 1447, Barrio del Alto, Puebla · 1 solo nivel
+</footer>
+
+<script>
+const VIEWS = [
+  { id:'v1', square:true,  title:'1. Fachada en Esquina (Av. 18 Ote)', desc:'Vanos originales respetados, remate de barro, herrería y la cortina metálica convertida en portón colonial de madera para la cochera.' },
+  { id:'v2', square:false, title:'2. Zaguán mirando al Patio (1 piso)', desc:'Arco de cantera, piedra laja, farol de herrería y vista limpia al patio de 1 solo nivel sin el baño añadido NW.' },
+  { id:'v3', square:false, title:'3. Patio Central hacia el Campanario', desc:'Fuente octagonal restaurada en cantera y Talavera, pisos de barro y laja, bugambilia y vista limpia al campanario.' },
+  { id:'v4', square:false, title:'4. Patio Panorámico hacia los Árboles', desc:'Crujías norte y oriente liberadas de añadidos de vecindad, pérgola con comedor exterior y vegetación poblana.' },
+  { id:'v5', square:false, title:'5. Estancia Principal con Arco (SW)', desc:'Arco de medio punto con clave de cantera conservado, viguería nueva de madera + ladrillo, barro y candelabro de herrería.' },
+  { id:'v6', square:false, title:'6. Comedor Principal Colonial', desc:'Mesa de madera maciza, credenza tallada con Talavera, espejo barroco dorado, viguería y ventana con herrería.' },
+  { id:'v7', square:false, title:'7. Cocina Poblana con Isla de Talavera', desc:'Isla revestida en Talavera poblana, campana tradicional a la cal, carpintería oscura, vigas y piso de barro.' },
+  { id:'v8', square:false, title:'8. Recámara Principal (Esquina NE)', desc:'Ubicada lejos de ambas calles, con vigas de madera, postigos hacia el patio y acceso directo al baño en suite.' },
+  { id:'v9', square:false, title:'9. Baño Principal (Cantera y Talavera)', desc:'Techo original de vigas y ladrillo, regadera walk-in en Talavera poblana, doble lavabo en cantera y tina exenta.' }
+];
+
+const root = document.getElementById('gallery-root');
+VIEWS.forEach(v => {
+  const card = document.createElement('article');
+  card.className = 'ba-card';
+  card.innerHTML = `
+    <div class="ba-stage ${v.square ? 'square' : ''}" data-pos="22">
+      <img src="img/${v.id}-despues.jpg" alt="Después — ${v.title}" loading="lazy" />
+      <div class="ba-before-wrap" style="width:22%;">
+        <img src="img/${v.id}-antes.jpg" alt="Antes — ${v.title}" loading="lazy" />
+      </div>
+      <div class="ba-divider" style="left:22%;"></div>
+      <div class="ba-handle" style="left:22%;">↔</div>
+      <span class="ba-badge left">Antes</span>
+      <span class="ba-badge right">Después</span>
+    </div>
+    <div class="ba-info">
+      <h3>${v.title}</h3>
+      <p>${v.desc}</p>
+    </div>
+  `;
+  root.appendChild(card);
+
+  const stage = card.querySelector('.ba-stage');
+  const wrap = card.querySelector('.ba-before-wrap');
+  const beforeImg = wrap.querySelector('img');
+  const divider = card.querySelector('.ba-divider');
+  const handle = card.querySelector('.ba-handle');
+
+  function syncWidth() {
+    beforeImg.style.width = stage.clientWidth + 'px';
+  }
+  function setPct(pct) {
+    const clamped = Math.max(0, Math.min(100, pct));
+    wrap.style.width = clamped + '%';
+    divider.style.left = clamped + '%';
+    handle.style.left = clamped + '%';
+  }
+  function updateFromClientX(clientX) {
+    const rect = stage.getBoundingClientRect();
+    setPct(((clientX - rect.left) / rect.width) * 100);
+  }
+
+  let dragging = false;
+  stage.addEventListener('pointerdown', e => {
+    dragging = true;
+    stage.setPointerCapture(e.pointerId);
+    updateFromClientX(e.clientX);
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    updateFromClientX(e.clientX);
+  });
+  stage.addEventListener('pointerup', () => dragging = false);
+  stage.addEventListener('pointercancel', () => dragging = false);
+
+  const ro = new ResizeObserver(syncWidth);
+  ro.observe(stage);
+  syncWidth();
+});
+</script>
+</body>
+</html>
